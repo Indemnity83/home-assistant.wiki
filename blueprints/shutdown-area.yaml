@@ -41,26 +41,79 @@ fields:
           - label: Blinds
             value: blinds
 
+  skip_labels:
+    name: Skip Labels
+    description: Skip entities that have any of these labels (e.g., night lights, always-on devices)
+    required: false
+    default: []
+    selector:
+      label:
+        multiple: true
+
 sequence:
+  # Build a list of all entity IDs to skip based on selected labels
+  # Checks both entities with the label AND entities whose device has the label
+  - variables:
+      skip_entity_ids: >-
+        {% set entities = namespace(list=[]) %}
+        {% for label_id in skip_labels %}
+          {# Add entities with the label directly applied #}
+          {% set entities.list = entities.list + label_entities(label_id) %}
+          {# Add entities whose device has the label #}
+          {% for device_id in label_devices(label_id) %}
+            {% set entities.list = entities.list + device_entities(device_id) %}
+          {% endfor %}
+        {% endfor %}
+        {{ entities.list | unique | list }}
   - alias: 🔌 Turn off lights in the selected areas
     if:
       - condition: template
         value_template: "{{ 'lights' in shutdown_options }}"
     then:
-      - target:
-          area_id: "{{ target_area }}"
-        action: light.turn_off
-        continue_on_error: true
+      - repeat:
+          for_each: "{{ target_area }}"
+          sequence:
+            - variables:
+                area_id: "{{ repeat.item }}"
+                light_entities: >-
+                  {{ expand(area_entities(area_id))
+                     | selectattr('entity_id', 'search', '^light\\.')
+                     | rejectattr('entity_id', 'in', skip_entity_ids)
+                     | map(attribute='entity_id')
+                     | list }}
+            - if:
+                - condition: template
+                  value_template: "{{ light_entities | count > 0 }}"
+              then:
+                - target:
+                    entity_id: "{{ light_entities }}"
+                  action: light.turn_off
+                  continue_on_error: true
 
   - alias: 🌬 Turn off fans in the selected areas
     if:
       - condition: template
         value_template: "{{ 'fans' in shutdown_options }}"
     then:
-      - target:
-          area_id: "{{ target_area }}"
-        action: fan.turn_off
-        continue_on_error: true
+      - repeat:
+          for_each: "{{ target_area }}"
+          sequence:
+            - variables:
+                area_id: "{{ repeat.item }}"
+                fan_entities: >-
+                  {{ expand(area_entities(area_id))
+                     | selectattr('entity_id', 'search', '^fan\\.')
+                     | rejectattr('entity_id', 'in', skip_entity_ids)
+                     | map(attribute='entity_id')
+                     | list }}
+            - if:
+                - condition: template
+                  value_template: "{{ fan_entities | count > 0 }}"
+              then:
+                - target:
+                    entity_id: "{{ fan_entities }}"
+                  action: fan.turn_off
+                  continue_on_error: true
 
   - alias: 🎵 Stop media players in the selected areas
     if:
@@ -75,6 +128,7 @@ sequence:
                 media_entities: >-
                   {{ expand(area_entities(area_id))
                      | selectattr('entity_id', 'search', '^media_player\\.')
+                     | rejectattr('entity_id', 'in', skip_entity_ids)
                      | map(attribute='entity_id')
                      | list }}
             - repeat:
@@ -103,6 +157,7 @@ sequence:
                   {{ expand(area_entities(area_id))
                      | selectattr('entity_id', 'search', '^cover\\.')
                      | selectattr('attributes.device_class', 'equalto', 'shade')
+                     | rejectattr('entity_id', 'in', skip_entity_ids)
                      | map(attribute='entity_id')
                      | list }}
             - repeat:
