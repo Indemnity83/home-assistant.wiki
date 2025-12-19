@@ -34,6 +34,11 @@ Select which subsystems to shut down:
 - **media** - Unjoin and stop all media players
 - **blinds** - Close all shades (with window safety check)
 
+### `skip_labels` (optional)
+One or more labels to identify entities that should NOT be shut down, even if they're in the target areas. Useful for preserving night lights, fans that should run continuously, or other always-on devices.
+
+**Default:** Empty (no entities skipped)
+
 ## Usage Examples
 
 ### From an Automation
@@ -71,6 +76,26 @@ action:
         - blinds
         # Note: Excluding fans if you run them at night
 ```
+
+### Kids Bedtime (with Night Lights)
+
+```yaml
+action:
+  - service: script.turn_on
+    target:
+      entity_id: script.shutdown_area
+    data:
+      target_area:
+        - kids_bedroom
+        - kids_bathroom
+      shutdown_options:
+        - lights
+        - media
+      skip_labels:
+        - night_light  # Keeps night lights on
+```
+
+**Note:** First create a `night_light` label in Home Assistant and apply it to the lights you want to keep on.
 
 ### Goodbye (Leaving Home)
 
@@ -121,6 +146,26 @@ If your entities don't follow this convention:
 - Devices have appropriate `device_class` values:
   - Shades: `device_class: shade`
 - For window safety: Window sensors named to match shade entities
+
+### Using Skip Labels
+
+To exclude specific devices from shutdown:
+
+1. **Create labels** in Home Assistant:
+   - Settings → System → Labels → Create Label
+   - Example labels: `night_light`, `always_on`, `do_not_shutdown`
+
+2. **Apply labels to devices or entities**:
+   - Go to the device or entity page
+   - Add the appropriate label
+   - Example: Tag all kids' night lights with `night_light`
+   - Labels can be applied at either the device level (all entities inherit) or entity level
+
+3. **Use in script calls**:
+   - Pass the label(s) in the `skip_labels` parameter
+   - Any entity with those labels will be skipped during shutdown
+   - Also skips entities whose parent device has the label
+   - Works across all subsystems (lights, fans, media, blinds)
 
 ## Common Patterns
 
