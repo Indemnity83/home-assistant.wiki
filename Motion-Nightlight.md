@@ -1,19 +1,19 @@
 # 🔦 Motion Nightlight Automation Blueprint
 
-A lux-based motion-activated light automation with smooth transitions.
+A lux-based motion-activated light automation with optional fade transitions.
 
 [![Import Blueprint](https://my.home-assistant.io/badges/blueprint_import.svg)](https://my.home-assistant.io/redirect/blueprint_import/?blueprint_url=https%3A%2F%2Fraw.githubusercontent.com%2FIndemnity83%2Fhome-assistant%2Frefs%2Fheads%2Fmain%2Fblueprints%2Fmotion_nightlight.yaml)
 
 ## Overview
 
-This blueprint turns on a light with a smooth transition when motion is detected **and** the ambient light is below a configurable lux threshold. Perfect for nightlights, hallways, and bathrooms.
+This blueprint turns on a light when motion is detected **and** the ambient light is below a configurable lux threshold (or the light is already on). Perfect for nightlights, hallways, and bathrooms.
 
 Designed with the [ThirdReality Multifunction Night Light](https://amzn.to/42qSZyK) in mind, but works with any dimmable light.
 
 ## Features
 
 - **Lux-based activation**: Only turns on when it's actually dark
-- **Smooth transitions**: Gradual fade in/out (configurable duration)
+- **Optional transitions**: Fade in/out over a configurable duration, or 0 for instant on/off
 - **Customizable settings**: Brightness, color temperature, timeout
 - **No time-based logic**: Uses ambient light sensor instead of time of day
 - **Restart mode**: New motion resets the timer
@@ -39,7 +39,7 @@ Light brightness when activated (1-100%). Default: 50%
 Warmth of the light. Default: Warm White (2700K)
 
 Available options:
-- Candlelight (1800K) - Very warm, orange glow
+- Candlelight (2000K) - Very warm, orange glow
 - Ultra Warm (2200K) - Warm amber
 - **Warm White (2700K)** - Standard warm white
 - Soft White (3000K) - Slightly cooler
@@ -48,7 +48,7 @@ Available options:
 - Daylight (5000K) - Bright, blue-tinted
 
 ### Transition Duration
-How long the fade in/out takes. Default: 3 seconds
+How long the fade in/out takes. Default: 3 seconds. Set to 0 to turn on instantly, so the light is already on as you walk past rather than ramping up behind you.
 
 ### Wait Time After No Motion
 How long to wait after motion stops before turning off. Default: 120 seconds (2 minutes)
@@ -101,17 +101,20 @@ Lux Cutoff: 25
 
 1. Motion is detected
 2. Blueprint checks ambient light level
-3. If lux < cutoff threshold:
-   - Light fades on with specified brightness/color temp
+3. If lux < cutoff threshold, **or** the light is already on:
+   - Light turns on (or fades on) with specified brightness/color temp
    - Waits for motion to stop
    - Waits additional timeout period
    - Light fades off
-4. If lux ≥ cutoff: Nothing happens (room is already bright enough)
+4. If lux ≥ cutoff and the light is off: Nothing happens (room is already bright enough)
 
 ## Behavior Notes
 
 ### Restart Mode
-This blueprint uses `mode: restart`. When new motion is detected while the light is on, the automation restarts, resetting the countdown timer.
+This blueprint uses `mode: restart`. When new motion is detected while the light is on, the automation restarts, resetting the countdown timer. An already-on light skips the lux check, because the light's own glow can push a nearby sensor over the cutoff and would otherwise stop the timer from resetting.
+
+### Color Temperature
+Lights are sent `color_temp_kelvin`, so the blueprint works on Home Assistant releases that removed the old mireds-based `color_temp` option. The input keeps its original values, so existing automations continue to work after re-importing.
 
 ### Multiple Lights
 You can select multiple lights. They'll all turn on/off together with the same settings.
